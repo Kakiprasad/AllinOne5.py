@@ -1,0 +1,12 @@
+pyTelegramBotAPI
+requests
+cloudscraper
+feedparser
+beautifulsoup4
+Flask
+gTTS
+deep-translator
+groq
+google-genai
+pytz
+APScheduler
