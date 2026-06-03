@@ -1031,6 +1031,9 @@ def handle_calendar_commands(message):
     days = 1 if 'today' in message.text else 7
     safe_send(fetch_economic_calendar(days), chat_id=message.chat.id)
 
+# ==========================================================
+# ⏱️ చంటి గారి కోసం టైమ్ బట్టి వార్తలను విడివిడి మెసేజ్‌లుగా పంపే లాజిక్ 🚀
+# ==========================================================
 @bot.message_handler(commands=['get', 'getred', 'getx'])
 def get_news_by_time(message):
     args = message.text.split()
@@ -1040,18 +1043,55 @@ def get_news_by_time(message):
     
     if 'getred' in message.text:
         filtered = [n for n in rss_news_store if isinstance(n, dict) and n.get('source') == "Redbox X" and n.get('time') >= target_time]
-        report = f"🚩 <b>Redbox ({target_time.strftime('%H:%M')} నుండి):</b>\n\n"
-        for i, n in enumerate(filtered, 1): report += f'{i}. {safe_html_text(n["title"])}\n\n'
+        
+        # 1. మెయిన్ హెడర్ సపరేట్ మెసేజ్ లా వెళ్తుంది సార్
+        report_header = f"🚩 <b>Redbox ({target_time.strftime('%H:%M')} నుండి వచ్చిన మొత్తం వార్తలు):</b>\n──────────────────────"
+        safe_send(report_header, chat_id=message.chat.id)
+        
+        if not filtered:
+            safe_send("⏳ ఈ సమయం నుండి ఎటువంటి Redbox వార్తలు లేవు సార్.", chat_id=message.chat.id)
+            return
+            
+        # 2. 🔥 ప్రతి రెడ్‌బాక్స్ వార్త విడివిడి మెసేజ్ బబుల్ లాగా వస్తుంది సార్
+        for i, n in enumerate(filtered, 1):
+            msg_block = f"🚩 <b>News #{i}</b>\n\n{safe_html_text(n['title'])}"
+            safe_send(msg_block, chat_id=message.chat.id)
+            time.sleep(0.3) # టెలిగ్రామ్ ఫ్లడ్ కంట్రోల్ గ్యాప్
+            
     elif 'getx' in message.text:
         filtered = [n for n in rss_news_store if isinstance(n, dict) and n.get('type') == "X" and n.get('source') != "Redbox X" and n.get('time') >= target_time]
-        report = f"🐦 <b>X RSS ({target_time.strftime('%H:%M')} నుండి):</b>\n\n"
-        for i, n in enumerate(filtered, 1): report += f'{i}. {safe_html_text(n["title"])} ({n["source"]})\n\n'
+        
+        report_header = f"🐦 <b>X RSS ({target_time.strftime('%H:%M')} నుండి వచ్చిన మొత్తం వార్తలు):</b>\n──────────────────────"
+        safe_send(report_header, chat_id=message.chat.id)
+        
+        if not filtered:
+            safe_send("⏳ ఈ సమయం నుండి ఎటువంటి X వార్తలు లేవు సార్.", chat_id=message.chat.id)
+            return
+            
+        # 🐦 X వార్తలను కూడా విడివిడిగా పంపుతాం సార్
+        for i, n in enumerate(filtered, 1):
+            msg_block = f"🐦 <b>Update #{i}</b> ({n['source']})\n\n{safe_html_text(n['title'])}"
+            safe_send(msg_block, chat_id=message.chat.id)
+            time.sleep(0.3)
+            
     else:
         filtered = [n for n in rss_news_store if isinstance(n, dict) and n.get('type') == "NORMAL" and n.get('time') >= target_time]
-        report = f"🕒 <b>Normal RSS ({target_time.strftime('%H:%M')} నుండి):</b>\n\n"
-        for i, n in enumerate(filtered, 1): report += f'{i}. <b>{safe_html_text(n["title"])}</b>\n\n'
-    send_long_message(message.chat.id, report, parse_mode='HTML')
-
+        
+        report_header = f"🕒 <b>Normal RSS ({target_time.strftime('%H:%M')} నుండి వచ్చిన మొత్తం వార్తలు):</b>\n──────────────────────"
+        safe_send(report_header, chat_id=message.chat.id)
+        
+        if not filtered:
+            safe_send("⏳ ఈ సమయం నుండి ఎటువంటి నార్మల్ వార్తలు లేవు సార్.", chat_id=message.chat.id)
+            return
+            
+        # 🕒 నార్మల్ ఆర్ఎస్ఎస్ వార్తలను కూడా విడివిడిగా పంపుతాం సార్
+        for i, n in enumerate(filtered, 1):
+            msg_block = f"🕒 <b>News #{i}</b>\n\n<b>{safe_html_text(n['title'])}</b>"
+            safe_send(msg_block, chat_id=message.chat.id)
+            time.sleep(0.3)
+            
+    log(f"🚀 News by time sent via separate messages successfully.")
+    
 # ==========================================================
 # 📋 చంటి గారి టెలిగ్రామ్ కమాండ్స్ మెనూ టెక్స్ట్ (అప్‌డేటెడ్ 🚀)
 # ==========================================================
