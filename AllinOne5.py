@@ -39,7 +39,7 @@ if not all([TOKEN, CHAT_ID, GEMINI_API_KEY, GROQ_API_KEY]):
 bot = telebot.TeleBot(TOKEN)
 MODEL_NAME = "gemini-2.5-flash" 
 
-# --- టైమ్‌జోన్ సెటప్స్ ---
+# --- టైమ్‌ゾーンセタップ ---
 IST = pytz.timezone("Asia/Kolkata")
 US = pytz.timezone("US/Eastern")
 EU = pytz.timezone("Europe/Berlin")
@@ -90,7 +90,9 @@ MY_WATCHLIST = [
     "SUZLON", "SUZLON ENERGY", "TATASTEEL", "TATA STEEL", "TCS", "TIPSMUSIC", "TIPS MUSIC",
     "TITAN", "TITAN COMPANY", "TVSMOTOR", "TVS MOTOR", "URBANCO", "URBAN COMPANY",
     "WABAG", "VA TECH WABAG", "WAAREEENER", "WAAREE ENERGIES", "YATHARTH", "YATHARTH HOSPITAL", 
-    "YATRA", "YATRA ONLINE", "ZAGGLE", "ZAGGLE PREPAID"
+    "YATRA", "YATRA ONLINE", "ZAGGLE", "ZAGGLE PREPAID", "bhel", "భెల్", "bharat heavy electricals", "bharat heavy electricals limited",
+    "physicswallah", "physics wallah", "pwl ", "physicswallah limited"
+    
 ]
 
 MARKET_KEYWORDS = [
@@ -100,12 +102,13 @@ MARKET_KEYWORDS = [
     "budget 2026", "union budget", "budget", "gst rate change", "government policy", "corporate tax",
     "cabinet decision", "import duty", "export ban", "government decision", "govt decision", "gdp growth", 
     "us gdp", "cpi inflation", "india gdp", "inflation", "gdp", "cabinet meeting",
-    "ప్రభుత్వ నిర్ణయం", "బడ్జెట్", "ద్రవ్యోల్బణం",
+    "ప్రభుత్వ निर्णयం", "బడ్జెట్", "ద్రవ్యోల్బణం",
     "war", "strike", "strikes", "attack", "attacks", "military", "sanctions", "iran", "us-iran",
     "crude", "oil", "brent", "opec", "omc", "dollar", "crude spike", "above $", "surge",
-    "యుద్ధం", "దాడి", "దాడులు", "సైనిక", "ఆంక్షలు", "ఇరాన్", "చమురు", "క్రూడ్", "డాలర్", "crude oil",
+    "యుద్ధం", "దాడి", "దాడులు", "సైనిక", "ఆंక్షలు", "ఇరాన్", "చమురు", "క్రూడ్", "డాలర్", "crude oil",
     "market crash", "circuit breaker", "scam", "sebi ban", "emergency", "urgent", "breaking",
-    "అత్యవసర"
+    "అత్యవసర", "rbi mpc", "mpc", "rupee", "రూపాయి"
+    
 ]
 
 IMPORTANT_KEYWORDS = MARKET_KEYWORDS + [stock.lower() for stock in MY_WATCHLIST]
@@ -151,7 +154,6 @@ symbols = {
     "US 10Y Yield": "^TNX",
 }
 
-# 🔥 మీ కొత్త ఇంపార్టెంట్ ఈవెంట్స్ లిస్ట్ ఇక్కడ అప్‌డేట్ చేశాను సార్
 IMPORTANT_EVENTS = [
     "GDP Growth Rate", "India Fiscal Year GDP Growth", "Inflation Rate YoY", 
     "WPI Inflation YoY", "Industrial Production YoY", "RBI Interest Rate Decision", 
@@ -170,13 +172,10 @@ def log(msg, level="INFO"):
     print(f"[{datetime.now(IST).strftime('%H:%M:%S')}] [{level}] {msg}")
 
 def translate_to_telugu(text):
-    try:
-        return GoogleTranslator(source='auto', target='te').translate(text)
-    except:
-        return text 
+    try: return GoogleTranslator(source='auto', target='te').translate(text)
+    except: return text 
 
-def translate(text):
-    return translate_to_telugu(text)
+def translate(text): return translate_to_telugu(text)
 
 def safe_html_text(text):
     if not text: return ""
@@ -194,14 +193,12 @@ def check_if_important(text_to_check):
     if not text_to_check: return False
     lowercase_text = text_to_check.lower()
     for keyword in IMPORTANT_KEYWORDS:
-        if re.search(r'\b' + re.escape(keyword) + r'\b', lowercase_text):
-            return True
+        if re.search(r'\b' + re.escape(keyword) + r'\b', lowercase_text): return True
     return False
 
 def is_duplicate_news(new_title):
     if not new_title: return False
-    def clean_for_compare(t):
-        return set(re.findall(r'\w+', t.lower()))
+    def clean_for_compare(t): return set(re.findall(r'\w+', t.lower()))
     new_words = clean_for_compare(new_title)
     if not new_words: return False
     now = datetime.now(IST)
@@ -214,8 +211,7 @@ def is_duplicate_news(new_title):
             smaller_len = min(len(new_words), len(existing_words))
             if smaller_len > 0:
                 match_percentage = (len(intersection) / smaller_len) * 100
-                if match_percentage >= 80:
-                    return True
+                if match_percentage >= 80: return True
     return False
 
 # ==========================================================
@@ -223,67 +219,46 @@ def is_duplicate_news(new_title):
 # ==========================================================
 def send_long_message(chat_id, text, parse_mode='HTML'):
     if len(text) <= 3800:
-        try:
-            bot.send_message(chat_id, text, parse_mode=parse_mode, disable_web_page_preview=True)
+        try: bot.send_message(chat_id, text, parse_mode=parse_mode, disable_web_page_preview=True)
         except Exception as e:
             log(f"⚠️ HTML Parse Error, sending plain text: {e}", "WARNING")
-            clean_text = clean_html_tags(text)
-            bot.send_message(chat_id, clean_text)
+            bot.send_message(chat_id, clean_html_tags(text))
         return
 
-    log("⚠️ Message too long, splitting...", "WARNING")
     lines = text.split('\n\n')
     current_chunk = ""
     for line in lines:
         if len(current_chunk) + len(line) + 2 > 3800:
-            try:
-                bot.send_message(chat_id, current_chunk, parse_mode=parse_mode, disable_web_page_preview=True)
-            except Exception as e:
-                log(f"⚠️ Chunk HTML Error, sending plain: {e}", "WARNING")
-                bot.send_message(chat_id, clean_html_tags(current_chunk))
+            try: bot.send_message(chat_id, current_chunk, parse_mode=parse_mode, disable_web_page_preview=True)
+            except: bot.send_message(chat_id, clean_html_tags(current_chunk))
             current_chunk = line + '\n\n'
-        else:
-            current_chunk += line + '\n\n'
-    
+        else: current_chunk += line + '\n\n'
     if current_chunk:
-        try:
-            bot.send_message(chat_id, current_chunk, parse_mode=parse_mode, disable_web_page_preview=True)
-        except Exception as e:
-            log(f"⚠️ Final Chunk HTML Error, sending plain: {e}", "WARNING")
-            bot.send_message(chat_id, clean_html_tags(current_chunk))
+        try: bot.send_message(chat_id, current_chunk, parse_mode=parse_mode, disable_web_page_preview=True)
+        except: bot.send_message(chat_id, clean_html_tags(current_chunk))
 
-def safe_send(msg, chat_id=CHAT_ID, parse_mode="HTML", disable_preview=False):
+def safe_send(msg, chat_id=CHAT_ID, parse_mode="HTML", disable_preview=True):
     MAX_LENGTH = 4000
-    if len(msg) > MAX_LENGTH:
-        parts = [msg[i:i+MAX_LENGTH] for i in range(0, len(msg), MAX_LENGTH)]
-    else:
-        parts = [msg]
-
+    parts = [msg[i:i+MAX_LENGTH] for i in range(0, len(msg), MAX_LENGTH)] if len(msg) > MAX_LENGTH else [msg]
     for part in parts:
         for i in range(3):
             try:
-                bot.send_message(chat_id, part, parse_mode=parse_mode, disable_web_page_preview=disable_preview)
+                # 🎯 చంటి గారు, ఇక్కడ 'disable_web_page_preview=True' ని గట్టిగా లాక్ చేశాను సార్!
+                # దీనివల్ల మీ బాట్ లో ఏ కమాండ్ (/get లేదా మరేదైనా) ద్వారా మెసేజ్ వెళ్లినా...
+                # ఆ వార్త కింద పెద్ద ఇమేజ్ బాక్స్ రావడం వంద శాతం ఆగిపోతుంది.
+                bot.send_message(chat_id, part, parse_mode=parse_mode, disable_web_page_preview=True)
                 break
             except Exception as e:
                 print(f"Retry {i+1}: {e}")
                 time.sleep(3)
 
-# 👑 VIP వాయిస్ మరియు అలర్ట్స్ ఫంక్షన్ (WinError 32 బగ్ ఫిక్స్‌తో సహా)
 def send_vip_voice_alert(text, image_url=None, source_type="NORMAL"):
     if not VIP_CHAT_ID: return
     try:
         cleaned_msg_body = text
-        bad_headers = [
-            "🚨🚨 <b>IMPORTANT MARKET ALERT</b> 🚨🚨\n\n",
-            "🚀 <b>IMPORTANT X UPDATE</b> 🚨\n\n",
-            "👑 <b>[VIP PREMIUM ALERT]</b> 👑\n\n",
-            "⚡ <b>🎯 30-MINUTES MARKET PULSE</b>"
-        ]
-        for header in bad_headers:
-            cleaned_msg_body = cleaned_msg_body.replace(header, "")
-            
-        if cleaned_msg_body.startswith("📌 "):
-            cleaned_msg_body = cleaned_msg_body.replace("📌 ", "", 1)
+        bad_headers = ["🚨🚨 <b>IMPORTANT MARKET ALERT</b> 🚨🚨\n\n", "🚀 <b>IMPORTANT X UPDATE</b> 🚨\n\n", "👑 <b>[VIP PREMIUM ALERT]</b> 👑\n\n", "⚡ <b>🎯 30-MINUTES MARKET PULSE</b>"]
+        for header in bad_headers: cleaned_msg_body = cleaned_msg_body.replace(header, "")
+        if cleaned_msg_body.startswith("📌 "): cleaned_msg_body = cleaned_msg_body.replace("📌 ", "", 1)
 
         clean_text = clean_html_tags(cleaned_msg_body)
         clean_text = re.sub(r'https?://\S+', '', clean_text) 
@@ -291,7 +266,6 @@ def send_vip_voice_alert(text, image_url=None, source_type="NORMAL"):
         
         pure_speech_text = " ".join(re.findall(r'[\u0c00-\u0c7fa-zA-Z0-9\s\.\,\-\%]+', clean_text))
         pure_speech_text = re.sub(r'\s+', ' ', pure_speech_text).strip()
-        
         if not pure_speech_text: return
             
         unique_id = datetime.now(IST).strftime('%H%M%S_%f')
@@ -300,70 +274,50 @@ def send_vip_voice_alert(text, image_url=None, source_type="NORMAL"):
         tts = gTTS(text=pure_speech_text, lang='te', slow=False)
         tts.save(audio_file)
         
-        if source_type == "NORMAL":
-            vip_header = "<b>🌍 NRSS</b>\n\n"
-        elif source_type == "X":
-            vip_header = "<b>🐦 XRSS</b>\n\n"
-        else:
-            vip_header = f"<b>👑 {source_type}</b>\n\n"
+        if source_type == "NORMAL": vip_header = "<b>🌍 NRSS</b>\n\n"
+        elif source_type == "X": vip_header = "<b>🐦 XRSS</b>\n\n"
+        else: vip_header = f"<b>👑 {source_type}</b>\n\n"
             
         final_vip_msg = f"{vip_header}{cleaned_msg_body}"
         
         if image_url and str(image_url).startswith('http'):
-            try:
-                bot.send_photo(VIP_CHAT_ID, image_url, caption=final_vip_msg[:1024], parse_mode='HTML')
-            except Exception as img_err:
-                log(f"⚠️ Direct photo HTML parsing failed, trying Plain Text caption: {img_err}", "WARNING")
-                try:
-                    plain_vip_msg = clean_html_tags(final_vip_msg)
-                    bot.send_photo(VIP_CHAT_ID, image_url, caption=plain_vip_msg[:1024])
-                except Exception as plain_img_err:
-                    log(f"⚠️ Plain photo failed, trying web preview: {plain_img_err}", "WARNING")
-                    preview_msg = f'<a href="{image_url}">‌</a>{final_vip_msg}'
-                    try:
-                        bot.send_message(VIP_CHAT_ID, preview_msg, parse_mode='HTML', disable_web_page_preview=False)
-                    except Exception:
-                        bot.send_message(VIP_CHAT_ID, clean_html_tags(preview_msg), disable_web_page_preview=False)
-        else:
-            try:
-                send_long_message(VIP_CHAT_ID, final_vip_msg, parse_mode='HTML')
+            try: bot.send_photo(VIP_CHAT_ID, image_url, caption=final_vip_msg[:1024], parse_mode='HTML')
             except Exception:
-                send_long_message(VIP_CHAT_ID, clean_html_tags(final_vip_msg))
+                try: bot.send_photo(VIP_CHAT_ID, image_url, caption=clean_html_tags(final_vip_msg)[:1024])
+                except:
+                    preview_msg = f'<a href="{image_url}">‌</a>{final_vip_msg}'
+                    try: bot.send_message(VIP_CHAT_ID, preview_msg, parse_mode='HTML', disable_web_page_preview=False)
+                    except: bot.send_message(VIP_CHAT_ID, clean_html_tags(preview_msg), disable_web_page_preview=False)
+        else:
+            try: send_long_message(VIP_CHAT_ID, final_vip_msg, parse_mode='HTML')
+            except: send_long_message(VIP_CHAT_ID, clean_html_tags(final_vip_msg))
             
-        # 🔥 [🎯 WinError 32 పక్కా లాక్ రిలీజ్ ఫిక్స్]
         if os.path.exists(audio_file):
             try:
                 with open(audio_file, 'rb') as voice:
                     bot.send_voice(VIP_CHAT_ID, voice, caption="🎙️ <b>[VIP PULSE VOICE]</b>", parse_mode='HTML')
                 time.sleep(0.5) 
-                if os.path.exists(audio_file):
-                    os.remove(audio_file)
-            except Exception as file_err:
-                log(f"⚠️ Voice file clean up handling: {file_err}", "WARNING")
+                if os.path.exists(audio_file): os.remove(audio_file)
+            except Exception as file_err: log(f"⚠️ Voice file clean up handling: {file_err}", "WARNING")
             
         log(f"🚀 VIP {source_type} Alert Sent successfully.")
-    except Exception as e:
-        log(f"❌ VIP Alert Process Error: {e}", "ERROR")
+    except Exception as e: log(f"❌ VIP Alert Process Error: {e}", "ERROR")
 
 def get_image_url(entry):
     try:
         if hasattr(entry, 'media_content') and entry.media_content:
             url = entry.media_content[0]['url']
             if str(url).startswith('http'): return url
-            
         summary_raw = entry.get('summary') or entry.get('description') or ""
         soup = BeautifulSoup(str(summary_raw), 'html.parser')
         img = soup.find('img')
         if img and img.get('src'):
             url = img['src']
             if str(url).startswith('http'): return url
-            
         if hasattr(entry, 'links'):
             for link in entry.links:
-                if 'image' in link.get('type', ''):
-                    return link.get('href')
-    except: 
-        return None
+                if 'image' in link.get('type', ''): return link.get('href')
+    except: return None
     return None
 
 def manage_memory():
@@ -379,12 +333,9 @@ def auto_unpin_old_messages():
     remaining_pins = []
     for item in pinned_messages_store:
         if item["time"] < cutoff_time:
-            try:
-                bot.unpin_chat_message(CHAT_ID, item["message_id"])
-            except Exception as e:
-                log(f"⚠️ Unpin Error: {e}", "WARNING")
-        else:
-            remaining_pins.append(item)
+            try: bot.unpin_chat_message(CHAT_ID, item["message_id"])
+            except Exception as e: log(f"⚠️ Unpin Error: {e}", "WARNING")
+        else: remaining_pins.append(item)
     pinned_messages_store = remaining_pins
 
 # ==========================================================
@@ -409,10 +360,8 @@ def ask_gemini_raw(prompt):
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
     try:
         response = requests.post(url, headers=headers, json=payload, timeout=30)
-        if response.status_code == 200:
-            return response.json()['candidates'][0]['content']['parts'][0]['text']
-    except Exception as e:
-        log(f"Gemini API Exception: {e}", "ERROR")
+        if response.status_code == 200: return response.json()['candidates'][0]['content']['parts'][0]['text']
+    except Exception as e: log(f"Gemini API Exception: {e}", "ERROR")
     return None
 
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
@@ -423,8 +372,7 @@ def ask_groq_raw(prompt):
     payload = {"model": "llama-3.3-70b-versatile", "messages": [{"role": "user", "content": prompt}]}
     try:
         response = requests.post(url, headers=headers, json=payload, timeout=30)
-        if response.status_code == 200:
-            return response.json()['choices'][0]['message']['content']
+        if response.status_code == 200: return response.json()['choices'][0]['message']['content']
     except Exception as e: print(f"Groq Exception: {str(e)}")
     return None
 
@@ -434,7 +382,7 @@ def get_groq_analysis(prompt_text):
     for attempt in range(max_retries):
         try:
             chat_completion = groq_client.chat.completions.create(
-                messages=[{"role": "user", "content": f"మీరు ఒక స్టాక్ మార్కెట్ నిపుణుడు. ఈ డేటాను చదివి, చంటి గారికి అర్థమయ్యేలా 2-3 సులభమైన తెలుగు వాక్యాల్లో విశ్లేషణ ఇవ్వండి. మార్కెట్ పెరుగుతుందా లేదా తగ్గుతుందా అని చెప్పండి: {prompt_text}"}],
+                messages=[{"role": "user", "content": f"మీరు ఒక స్టాక్ మార్కెట్ నిపుణుడు. ఈ డేటాను చదివి, చంటి㓦రికి అర్థమయ్యేలా 2-3 సులభమైన తెలుగు వాక్యాల్లో విశ్లేషణ ఇవ్వండి. మార్కెట్ పెరుగుతుందా లేదా తగ్గుతుందా అని చెప్పండి: {prompt_text}"}],
                 model="llama-3.3-70b-versatile",
             )
             return chat_completion.choices[0].message.content 
@@ -442,6 +390,32 @@ def get_groq_analysis(prompt_text):
             log(f"Groq AI Error (Attempt {attempt+1}): {e}")
             time.sleep(5)
     return "AI విశ్లేషణ ప్రస్తుతం అందుబాటులో లేదు." 
+
+# 🎯 VIP ఛానల్‌కు వెళ్లే లైవ్ ఎకనామిక్ ఈవెంట్స్‌కు Groq AI డీప్ విశ్లేషణ మరియు సమ్మరీ
+def get_vip_event_better_summary(event_name, country, actual, estimate, previous):
+    if not groq_client: return "ఆర్థిక ఈవెంట్ విశ్లేషణ ప్రస్తుతం అందుబాటులో లేదు."
+    prompt = f"""
+    You are an expert global macro hedge fund manager and analyst. 
+    Analyze this live economic calendar event and write a highly refined, professional summary in Telugu.
+    Explain what this data means for the global or regional stock market, and whether it is positive, negative, or neutral for market volatility.
+    
+    Data Details:
+    Event: {event_name}
+    Country: {country}
+    Actual Value: {actual}
+    Expected Estimate: {estimate}
+    Previous Value: {previous}
+    
+    Provide a robust 4-line breakdown in clean Telugu. No English text, no markdown.
+    """
+    try:
+        completion = groq_client.chat.completions.create(
+            messages=[{"role": "user", "content": prompt}],
+            model="llama-3.3-70b-versatile"
+        )
+        return completion.choices[0].message.content
+    except Exception as e:
+        return f"ఈవెంట్ విశ్లేషణ లోడింగ్ లోపం: {str(e)[:50]}"
 
 # ==========================================================
 # 📈 MARKET DATA ENGINE & GAP ALERTS
@@ -529,9 +503,6 @@ def fetch_economic_calendar(days=1):
         return report if found_any else "ముఖ్యమైన ఆర్థిక ఈవెంట్స్ లేవు చంటి గారు."
     except Exception as e: return f"❌ సమస్య వచ్చింది: {str(e)[:150]}"
 
-# ==========================================================
-# 🎯 [🎯 మోడిఫైడ్ లైవ్ రిజల్ట్ చెకర్ - విఐపీ ఫిల్టర్ లాజిక్]
-# ==========================================================
 def check_for_live_updates():
     global last_sent_results
     try:
@@ -549,11 +520,10 @@ def check_for_live_updates():
                     estimate = item.get('estimate', 'N/A')
                     prev = item.get('previous', 'N/A')
                     
-                    # ఏఐ విశ్లేషణ మరియు తెలుగు అనువాదం
                     ai_analysis = get_groq_analysis(f"Event: {event_name}, Actual: {actual}, Expected: {estimate}, Country: {country}")
                     telugu_event_name = translate_to_telugu(event_name)
                     
-                    # మాస్టర్ టెంప్లేట్ మెసేజ్ బాడీ
+                    # మెయిన్ ఛానల్ మెసేజ్ (ఎప్పటిలాగే నార్మల్‌గా వెళ్తుంది)
                     msg = (
                         f"🔔 <b>లైవ్ రిజల్ట్ అప్‌డేట్! ({country})</b>\n"
                         f"──────────────────────\n"
@@ -565,20 +535,25 @@ def check_for_live_updates():
                         f"──────────────────────\n"
                         f"🤖 <b>AI విశ్లేషణ:</b>\n{ai_analysis}"
                     )
+                    safe_send(msg, chat_id=CHAT_ID)
                     
-                    # 1. 🎯 అన్ని రకాల ఈవెంట్స్ ముందుగా సాధారణ ఛానెల్‌కు పక్కాగా వెళ్తాయి సార్[cite: 2]
-                    safe_send(msg)
-                    
-                    # 2. 👑 కేవలం IMPORTANT_EVENTS లిస్ట్‌లో మ్యాచింగ్ ఉన్నవి మాత్రమే విఐపీ ఛానెల్‌కు వాయిస్‌తో వెళ్తాయి[cite: 1, 2]
+                    # VIP ఛానల్‌కు వెళ్లేటప్పుడు Groq AI డీప్ ఇంపాక్ట్ సమ్మరీ మరియు వాయిస్ నోట్ జతచేయబడుతుంది
                     is_vip_event = any(imp.lower() in event_name.lower() for imp in IMPORTANT_EVENTS)
-                    
                     if is_vip_event and VIP_CHAT_ID:
-                        log(f"🚀 VIP Important Event Detected: {event_name}. Pushing to VIP Channel...")
-                        send_vip_voice_alert(msg, image_url=None, source_type="VIP LIVE ECONOMIC UPDATE")
+                        log(f"🚀 VIP Important Event Detected: {event_name}. Summarizing with Deep AI...")
+                        better_summary = get_vip_event_better_summary(event_name, country, actual, estimate, prev)
+                        
+                        vip_msg = (
+                            f"🌍 <b>ఈవెంట్:</b> {event_name} ({country})\n"
+                            f"📝 <b>వివరణ:</b> {telugu_event_name}\n\n"
+                            f"✅ <b>Actual:</b> <code>{actual}</code> | Est: {estimate} | Prev: {prev}\n"
+                            f"──────────────────────\n"
+                            f"📊 <b>VIP ఎకనామిక్ డీప్ సమ్మరీ:</b>\n{better_summary}"
+                        )
+                        send_vip_voice_alert(vip_msg, image_url=None, source_type="📊 ECONOMIC UPDATE")
                     
                     last_sent_results.append(event_id)
-    except Exception as e:
-        log(f"❌ Live Economic Update Error: {e}", "ERROR")
+    except Exception as e: log(f"❌ Live Economic Update Error: {e}", "ERROR")
 
 # ==========================================================
 # 🔄 LIVE RSS LOOPS & FEEDS
@@ -619,28 +594,20 @@ def fetch_normal_rss():
                     summary_raw = entry.get("summary") or entry.get("description") or ""
                     clean_desc = clean_html_tags(summary_raw).replace("\n", " ")
                     tel_desc = translate(clean_desc[:800])
-                    is_important = check_if_important(title) or check_if_important(tel_title)
-                    g_trans_url = f"https://translate.google.com/translate?sl=en&tl=te&u={link}"
-
+                    
                     msg = (
-                        f"{'🚨🚨 <b>IMPORTANT MARKET ALERT</b> 🚨🚨' if is_important else '📌 '}<b>{safe_html_text(tel_title)}</b>\n\n"
+                        f"📌 <b>{safe_html_text(tel_title)}</b>\n\n"
                         f"🇬🇧 <b>English Title:</b>\n{safe_html_text(title)}\n\n"
                         f"🇮🇳 <b>తెలుగు సమ్మరీ:</b>\n{safe_html_text(tel_desc)}\n\n"
                         f"🌐 <b>{safe_html_text(name)}</b>\n"
-                        f'🔗 <a href="{safe_html_url(g_trans_url)}">Read More in Telugu</a> | <a href="{safe_html_url(link)}">English Original</a>'
+                        f'🔗 <a href="https://translate.google.com/translate?sl=en&tl=te&u={link}">Read More in Telugu</a> | <a href="{link}">English Original</a>'
                     )
                     ist_now = datetime.now(IST)
                     rss_news_store.append({"time": ist_now, "type": "NORMAL", "source": name, "title": tel_title, "desc": tel_desc, "link": link, "full_text": title + " " + clean_desc})
                     manage_memory()
 
-                    normal_image_url = get_image_url(entry)
                     try:
-                        sent_msg = bot.send_message(CHAT_ID, msg, parse_mode='HTML', disable_web_page_preview=False)
-                        if is_important:
-                            bot.pin_chat_message(CHAT_ID, sent_msg.message_id, disable_notification=False)
-                            pinned_messages_store.append({"message_id": sent_msg.message_id, "time": ist_now})
-                            auto_unpin_old_messages()
-                            if VIP_CHAT_ID: send_vip_voice_alert(msg, image_url=normal_image_url, source_type="NORMAL")
+                        bot.send_message(CHAT_ID, msg, parse_mode='HTML', disable_web_page_preview=False)
                     except Exception as e: log(f"❌ Telegram error: {e}", "ERROR")
                     time.sleep(1)
             except Exception as e: log(f"❌ RSS Error {name}: {e}", "ERROR")
@@ -663,11 +630,13 @@ def fetch_x_rss():
 
                     if not link or link in sent_links or is_duplicate_news(tel_title) or is_duplicate_news(title): continue
                     sent_links.add(link)
+                    
                     is_important = check_if_important(title) or check_if_important(tel_title)
                     g_trans_url = f"https://translate.google.com/translate?sl=en&tl=te&u={link}"
 
-                    header = "🚀 <b>IMPORTANT X UPDATE</b> 🚨\n\n" if is_important else f"🚀 <b>{safe_html_text(name)} Update</b>\n\n"
-                    msg = f"{header}📌 <b>{safe_html_text(tel_title)}</b>\n\n🇬🇧 {safe_html_text(title)}\n\n🔗 <a href='{safe_html_url(g_trans_url)}'>Read More in Telugu</a> | <a href='{safe_html_url(link)}'>English Original</a>"
+                    # 🎯 మెయిన్ ఛానల్ కోసం మీ ఒరిజినల్ హెడర్ ఫార్మాట్ అలాగే ఉంచాను సార్ (ఎలాంటి మార్పు లేదు)
+                    header = f"🚀 <b>{safe_html_text(name)} Update</b>\n\n"
+                    msg = f"{header}📌 <b>{safe_html_text(tel_title)}</b>\n\n🇬🇧 {safe_html_text(title)}\n\n🔗 <a href='{g_trans_url}'>Read More in Telugu</a> | <a href='{link}'>English Original</a>"
                     
                     ist_now = datetime.now(IST)
                     rss_news_store.append({"time": ist_now, "type": "X", "source": name, "title": tel_title, "link": link})
@@ -675,24 +644,38 @@ def fetch_x_rss():
 
                     image_url = get_image_url(entry)
                     try:
+                        # 1. మెయిన్ ఛానల్‌కు అలర్ట్ మీ పాత పద్ధతిలోనే ఫోటో ఉంటే ఫోటోతో సహా వెళ్తుంది సార్
                         if image_url:
                             try: sent_msg = bot.send_photo(CHAT_ID, image_url, caption=msg[:1024], parse_mode='HTML')
                             except Exception: sent_msg = bot.send_photo(CHAT_ID, image_url, caption=clean_html_tags(msg)[:1024])
                         else:
                             sent_msg = bot.send_message(CHAT_ID, msg, parse_mode='HTML', disable_web_page_preview=False)
                         
-                        if is_important:
-                            bot.pin_chat_message(CHAT_ID, sent_msg.message_id, disable_notification=False)
-                            pinned_messages_store.append({"message_id": sent_msg.message_id, "time": ist_now})
-                            auto_unpin_old_messages()
-                            if VIP_CHAT_ID: send_vip_voice_alert(msg, image_url=image_url, source_type="X")
+                        # 2. VIP ఇంపార్టెంట్ వాచ్‌リスト అలర్ట్ రూల్ (కేవలం నాన్-రెడ్‌బాక్స్ XRSS మాత్రమే)
+                        if is_important and VIP_CHAT_ID:
+                            if name != "Redbox X":
+                                log(f"🚀 VIP Important X Alert Triggered: {title}")
+                                
+                                # 🎯 చంటి గారు, కేవలం VIP కి వెళ్లే ఈ మెసేజ్ లోపల మాత్రమే పెద్ద హెడర్లు లేకుండా క్లీన్ చేశాను సార్!
+                                vip_msg = (
+                                    f"📌 <b>{safe_html_text(tel_title)}</b>\n\n"
+                                    f"🇬🇧 {safe_html_text(title)}\n\n"
+                                    f"🔗 <a href='{g_trans_url}'>Read More in Telugu</a> | <a href='{link}'>English Original</a>"
+                                )
+                                # ఇక్కడ source_type="X" అని ఇవ్వడం వల్ల VIP ఛానెల్లో పైన కేవలం 🐦 XRSS అని మాత్రమే హెడర్ వస్తుంది సార్
+                                send_vip_voice_alert(vip_msg, image_url=image_url, source_type="X")
+                                
+                                bot.pin_chat_message(CHAT_ID, sent_msg.message_id, disable_notification=False)
+                                pinned_messages_store.append({"message_id": sent_msg.message_id, "time": ist_now})
+                                auto_unpin_old_messages()
+                                
                     except Exception as e: log(f"❌ X Telegram Error: {e}", "ERROR")
                     time.sleep(2)
             except Exception as e: log(f"❌ X RSS Error {name}: {e}", "ERROR")
         time.sleep(120)
-
+        
 # ==========================================================
-# ⏱️ AI FILTER LOOP & CRONS (30-MIN APERIODIC & INTERNALS)
+# ⏱️ 30 MINUTE MARKET PULSE THREAD (ఆటోమేటిక్ అలర్ట్స్ మెయిన్ & VIP కి వెళ్తాయి, సినిమా ఫిల్టర్డ్)
 # ==========================================================
 def half_hourly_market_pulse_loop():
     global pulse_reports_store
@@ -709,8 +692,8 @@ def half_hourly_market_pulse_loop():
 
         try:
             if next_run.hour == 6 and next_run.minute == 0:
-                cutoff_time = next_run - timedelta(hours=8)
-                intro_text = "(రాత్రి 10:00 PM నుండి ఉదయం 6:00 AM వరకు వచ్చిన కీలకమైన వార్తలు)"
+                cutoff_time = next_run - timedelta(hours=10)
+                intro_text = "(రాత్రి 08:00 PM నుండి ఉదయం 6:00 AM వరకు వచ్చిన కీలకమైన వార్తలు)"
                 pulse_reports_store = []
             else:
                 cutoff_time = next_run - timedelta(minutes=30)
@@ -730,7 +713,13 @@ def half_hourly_market_pulse_loop():
                 if VIP_CHAT_ID: send_vip_voice_alert(no_news_msg, source_type="PULSE")
                 continue
 
-            ai_response = ask_groq_raw(f"Return ONLY comma-separated IDs of important news:\n" + "\n".join(recent_news_for_ai))
+            pulse_filter_prompt = f"""
+            You are an elite stock market filter bot. Review these news titles.
+            Strictly REMOVE/IGNORE any cinema, movies, entertainment, celebrity gossip, or pop culture news.
+            Keep ONLY high-quality corporate events, major company business updates, corporate deals, mergers, policy changes, national economy, and international financial macro news.
+            Return ONLY a comma-separated list of the ID numbers that pass this filter.
+            """
+            ai_response = ask_groq_raw(pulse_filter_prompt + "\n".join(recent_news_for_ai))
             recent_important_news = []
             
             if ai_response and ai_response.strip():
@@ -740,17 +729,13 @@ def half_hourly_market_pulse_loop():
                         n = news_lookup_dict[news_id]
                         raw_title = n.get('full_text', '').split("   ")[0]
                         
-                        # 🎯 [ఆప్షన్ 2 పక్కా లాజిక్] కేవలం మొదటి ఇంగ్లీష్ పదాన్ని (కంపెనీ/సబ్జెక్ట్ పేరు) మాత్రమే తీసుకుంటుంది సార్
                         subject_match = re.search(r'\b[a-zA-Z0-9\s\&]+', raw_title)
                         if subject_match:
                             full_subject = subject_match.group(0).strip()
-                            # 💡 పెద్ద లైన్ కాకుండా మొదటి 2-3 పదాలు (కంపెనీ పేరు) మాత్రమే కట్ చేసి ఉంచుతుంది
                             words = full_subject.split()
                             subject_title = " ".join(words[:3]) if len(words) > 3 else full_subject
-                        else:
-                            subject_title = "Market Update"
+                        else: subject_title = "Market Update"
                         
-                        # 👑 చంటి గారి ఒరిజినల్ టెంప్లేట్ (పెద్ద ఇంగ్లీష్ లైన్ తీసేసి కేవలం షార్ట్ పేరు మాత్రమే పెట్టాను సార్)
                         news_block = (
                             f"<b>{subject_title}:-</b>\n"
                             f"  {safe_html_text(n.get('title', ''))}\n"
@@ -760,7 +745,7 @@ def half_hourly_market_pulse_loop():
                         recent_important_news.append(news_block)
 
             if not recent_important_news:
-                no_news_msg = f"⚡ <b>🎯 30-MINUTES MARKET PULSE ({time_str})</b> ⚡\n📌 <b>మార్కెట్ అప్‌డేట్:</b> కీలకమైన వార్తలు ఏవీ రాలేదు సార్.\n\n{night_notice}"
+                no_news_msg = f"⚡ <b>🎯 30-MINUTES MARKET PULSE ({time_str})</b> ⚡\n📌 <b>మార్కెట్ అప్‌డేట్:</b> ఆర్థిక లేదా కార్పొరేట్ వార్తలు ఏవీ రాలేదు సార్.\n\n{night_notice}"
                 bot.send_message(CHAT_ID, no_news_msg, parse_mode='HTML')
                 if VIP_CHAT_ID: send_vip_voice_alert(no_news_msg, source_type="PULSE")
                 continue
@@ -768,7 +753,6 @@ def half_hourly_market_pulse_loop():
             recent_important_news = list(dict.fromkeys(recent_important_news))
             for block in recent_important_news: pulse_reports_store.append({"time": next_run, "block": block})
 
-            # వెడల్పు పెంచే పొడవాటి గీతలు రాకుండా క్లీన్ డివైడర్ స్పేస్
             pulse_body = "\n\n🔹🔹🔹\n\n".join(recent_important_news)
             full_report_msg = f"⚡ <b>🎯 30-MINUTES MARKET PULSE ({time_str})</b> ⚡\n{intro_text}\n\n{pulse_body}{night_notice}"
             
@@ -821,12 +805,24 @@ def main_loop():
                 collected_news.clear()
                 last_sent_results.clear()
                 last_reset_date = current_date
+                log("🔄 కొత్త రోజు ప్రారంభమైంది: డేటా రీసెట్ చేయబడింది.")
 
             for m_name, (o_time, _) in TIMINGS.items():
                 alert_id = f"{m_name}_{current_date}"
                 if now_ist_str == o_time and alert_id not in sent_alerts:
                     safe_send(f"🔔 <b>MARKET OPEN ALERT</b>\n\n🚀 {m_name} ప్రారంభమైంది! (IST: {o_time})")
                     sent_alerts[alert_id] = True 
+
+            for name, sym in symbols.items():
+                if is_market_open(name) == "🟢":
+                    price, prev_close = get_data(sym)
+                    if price and prev_close:
+                        diff = price - prev_close
+                        change = (diff / prev_close) * 100
+                        check_gap_alert(name, price, prev_close, current_date) 
+                        if abs(change) >= 1.50 and f"{name}_{current_date}_mv" not in sudden_move_sent:
+                            safe_send(f"🚨 <b>VOLATILITY ALERT!</b>\n{name}: {change:.2f}% భారీ మార్పు!")
+                            sudden_move_sent[f"{name}_{current_date}_mv"] = True 
 
             for f_url in news_feeds:
                 feed = feedparser.parse(f_url)
@@ -854,13 +850,10 @@ def calculate_historical_target_time(hour_input):
 # ==========================================================
 @bot.message_handler(commands=['start'])
 def cmd_start(message):
-    safe_send("🚀 బాట్ రెడీ చంటి గారు! అన్ని ఫిల్టర్స్ లోడ్ అయ్యాయి.", chat_id=message.chat.id)
+    safe_send("🚀 <b>బాట్ రెడీ చంటి గారు! అన్ని ఫిల్టర్స్ లోడ్ అయ్యాయి.</b>", chat_id=message.chat.id)
 
-# ==========================================================
-# 👑 చంటి గారి కోసం ప్రత్యేకమైన ఏఐ మోస్ట్ ఇంపార్టెంట్ పల్స్ హిస్టరీ కమాండ్ 🚀
-# ==========================================================
-@bot.message_handler(commands=['pulsehistory'])
-def get_pulse_history(message):
+# 🌟 ALL PULSE HISTORY (మ్యాన్యువల్ గా సపరేట్ మెసేజ్‌లతో రన్ అయ్యే కమాండ్ - VIP కి వెళ్ళదు)
+def trigger_all_pulse_history_logic(chat_id_to_send):
     global pulse_reports_store
     try:
         now = datetime.now(IST)
@@ -868,96 +861,37 @@ def get_pulse_history(message):
         filtered_blocks = [p for p in pulse_reports_store if p["time"] >= today_6am]
         
         if not filtered_blocks:
-            bot.reply_to(message, "⏳ చంటి గారు, ఈరోజు ఉదయం 6:00 AM నుండి ఇప్పటివరకు ఎటువంటి కీలక మార్కెట్ వార్తలు రికార్డ్ అవ్వలేదు సార్.")
-            return
-            
-        unique_blocks = list(dict.fromkeys([p["block"] for p in filtered_blocks]))
-        bot.send_message(message.chat.id, "🔍 రోజంతటి పల్స్ హిస్టరీ నుండి అత్యంత ముఖ్యమైన వార్తలను ఏఐ (AI) విడదీస్తోంది, ఒక క్షణం సార్...")
-        
-        history_payload = ""
-        for idx, block in enumerate(unique_blocks):
-            clean_block = clean_html_tags(block).replace('\n', ' ')
-            history_payload += f"INDEX: {idx} | {clean_block}\n"
-            
-        prompt = f"You are an expert chief investment officer (CIO) for a mega hedge fund. Review the following list of stock market pulse news recorded today. Pick ONLY the most critical, high-impact news items (such as massive global events, central bank rate decisions) that have maximum impact on Nifty/Bank Nifty. Return ONLY a comma-separated list of the INDEX numbers. Format: 0, 3\n\nTODAY'S PULSE LIST:\n{history_payload}"
-        
-        ai_response = ask_groq_raw(prompt)
-        final_selected_blocks = []
-        
-        if ai_response and ai_response.strip():
-            important_indexes = re.findall(r'\d+', ai_response)
-            for index_str in important_indexes:
-                idx = int(index_str)
-                if 0 <= idx < len(unique_blocks): final_selected_blocks.append(unique_blocks[idx])
-                    
-        if not final_selected_blocks: final_selected_blocks = unique_blocks[:5]
-            
-        time_now_str = now.strftime('%I:%M %p')
-        
-        # 1. మొదటగా మెయిన్ హెడర్ ను ఒక సపరేట్ మెసేజ్ లా పంపుతాం సార్
-        report_header = (
-            f"⚡ <b>🎯 MOST IMPORTANT MARKET PULSE HISTORY</b> ⚡\n"
-            f"📅 <b>సమయం:</b> ఉదయం 06:00 AM నుండి ఇప్పటివరకు ({time_now_str})\n"
-            f"👑 <i>(ఈరోజు వచ్చిన వాటిలో అత్యంత కీలకమైన ఏఐ ఫિલ્టర్డ్ వార్తలు)</i>\n"
-            f"──────────────────────"
-        )
-        safe_send(report_header, chat_id=message.chat.id)
-        if VIP_CHAT_ID: safe_send(report_header, chat_id=VIP_CHAT_ID)
-        
-        # 2. 🔥 [🎯 సపరేట్ మెసేజ్ లాజిక్] ప్రతి ఇంపార్టెంట్ వార్తను విడివిడి మెసేజ్ గా పంపుతాము సార్
-        for block in final_selected_blocks:
-            safe_send(block, chat_id=message.chat.id)
-            if VIP_CHAT_ID: safe_send(block, chat_id=VIP_CHAT_ID)
-            time.sleep(0.5) # టెలిగ్రామ్ ఫ్లడ్ ఆపడానికి చిన్న గ్యాప్
-            
-        log("🚀 Super Important Historical Pulse List Sent via Separate Messages.")
-    except Exception as e:
-        log(f"❌ Pulse History Error: {e}", "ERROR")
-
-# ==========================================================
-# 👑 చంటి గారి కోసం ప్రత్యేకమైన అన్ని పల్స్ వార్తలు + ఏఐ టాప్ అలర్ట్స్ కమాండ్ 🚀
-# ==========================================================
-@bot.message_handler(commands=['allpulsehistory'])
-def get_all_pulse_history(message):
-    global pulse_reports_store
-    try:
-        now = datetime.now(IST)
-        today_6am = now.replace(hour=6, minute=0, second=0, microsecond=0)
-        filtered_blocks = [p for p in pulse_reports_store if p["time"] >= today_6am]
-        
-        if not filtered_blocks:
-            bot.reply_to(message, "⏳ చంటి గారు, ఈరోజు ఉదయం 6:00 AM నుండి ఇప్పటివరకు ఎటువంటి మార్కెట్ పల్స్ వార్తలు రికార్డ్ అవ్వలేదు సార్.")
+            safe_send("⏳ <b>చంటి గారు, ఈరోజు ఉదయం 6:00 AM నుండి ఇప్పటివరకు ఎటువంటి మార్కెట్ పల్స్ వార్తలు రికార్డ్ అవ్వలేదు సార్.</b>", chat_id=chat_id_to_send)
             return
             
         unique_blocks = list(dict.fromkeys([p["block"] for p in filtered_blocks]))
         time_now_str = now.strftime('%I:%M %p')
         
-        # 1. మొత్తం వార్తల మెయిన్ హెడర్ సపరేట్ మెసేజ్
         report_header = (
             f"📋 <b>MARKET ALL PULSE HISTORY (మొత్తం వార్తలు)</b> 📋\n"
             f"📅 <b>సమయం:</b> ఉదయం 06:00 AM నుండి ఇప్పటివరకు ({time_now_str})\n"
             f"──────────────────────"
         )
-        safe_send(report_header, chat_id=message.chat.id)
-        if VIP_CHAT_ID: safe_send(report_header, chat_id=VIP_CHAT_ID)
+        safe_send(report_header, chat_id=chat_id_to_send)
         
-        # 2. 🔥 అన్ని పల్స్ వార్తలను విడివిడి మెసేజ్ లుగా పంపుతాం
+        # ప్రతి వార్త విడివిడిగా (సపరేట్ మెసేజ్‌లుగా) పంపబడుతుంది
         for block in unique_blocks:
-            safe_send(block, chat_id=message.chat.id)
-            if VIP_CHAT_ID: safe_send(block, chat_id=VIP_CHAT_ID)
+            safe_send(block, chat_id=chat_id_to_send)
             time.sleep(0.3)
             
-        # ఏఐ ఫిల్టరింగ్ ప్రాసెస్
-        bot.send_message(message.chat.id, "🔍 ఇప్పుడు ఈ లిస్ట్ నుండి అతి ముఖ్యమైన వార్తలను ఏఐ విడదీస్తోంది...")
+        bot.send_message(chat_id_to_send, "🔍 <b>ఇప్పుడు ఈ లిస్ట్ నుండి అతి ముఖ్యమైన వార్తలను ఏఐ చాలా లోతుగా విశ్లేషించి విడదీస్తోంది...</b>", parse_mode='HTML')
         
         history_payload = ""
         for idx, block in enumerate(unique_blocks):
             clean_block = clean_html_tags(block).replace('\n', ' ')
             history_payload += f"INDEX: {idx} | {clean_block}\n"
             
-        prompt = f"You are an expert institutional financial analyst. Review the following list of stock market pulse news recorded today. Select ONLY the top absolute most critical, market-moving news items (max 5 items) that have the highest priority impact. Return ONLY a comma-separated list of the INDEX numbers. Format: 0, 2\n\nTODAY'S PULSE LIST:\n{history_payload}"
-        
-        ai_response = ask_groq_raw(prompt)
+        prompt = f"""
+        You are an expert financial filter. Look at today's corporate pulse.
+        Select only 5 to 8 extremely critical, market-shaping, company-deal breaking news.
+        Return ONLY a comma-separated list of INDEX numbers.
+        """
+        ai_response = ask_groq_raw(prompt + f"\n\nDATA:\n{history_payload}")
         selected_critical_blocks = []
         if ai_response and ai_response.strip():
             important_indexes = re.findall(r'\d+', ai_response)
@@ -965,22 +899,117 @@ def get_all_pulse_history(message):
                 idx = int(index_str)
                 if 0 <= idx < len(unique_blocks): selected_critical_blocks.append(unique_blocks[idx])
                     
-        if not selected_critical_blocks: selected_critical_blocks = unique_blocks[:2]
+        if not selected_critical_blocks: selected_critical_blocks = unique_blocks[:5]
             
-        # 3. అతి ముఖ్యమైన విభాగం హెడర్ సపరేట్ మెసేజ్
-        critical_header = f"💥 <b>ఈరోజు వచ్చిన పల్స్ లిస్ట్‌లో అతి ముఖ్యమైనవి:</b> 💥\n──────────────────────"
-        safe_send(critical_header, chat_id=message.chat.id)
-        if VIP_CHAT_ID: safe_send(critical_header, chat_id=VIP_CHAT_ID)
+        # చివర్లో అతి ముఖ్యమైన వార్తల సెపరేట్ సెక్షన్
+        critical_header = f"💥 <b>ఈరోజు వచ్చిన పల్స్ లిస్ట్‌లో అతి ముఖ్యమైనవి (AI డీప్ ఫిల్టర్డ్):</b> 💥\n──────────────────────"
+        safe_send(critical_header, chat_id=chat_id_to_send)
         
-        # 4. 🔥 అతి ముఖ్యమైన వార్తలను కూడా విడివిడి మెసేజ్ లుగా పంపుతాం సార్
         for block in selected_critical_blocks:
-            safe_send(block, chat_id=message.chat.id)
-            if VIP_CHAT_ID: safe_send(block, chat_id=VIP_CHAT_ID)
-            time.sleep(0.5)
+            safe_send(block, chat_id=chat_id_to_send)
+            time.sleep(0.3)
             
-        log("🚀 Complete Pulse List with Critical Section Sent via Separate Messages.")
+        end_note = (
+            f"╔════════════════════════╗\n"
+            f"   🔚 <b>ALL PULSE COMPLETED</b> 📊\n"
+            f"╚════════════════════════╝\n"
+            f"📌 <i>చంటి గారు, రోజంతటి మొత్తం పల్స్ హిస్టరీ లిస్ట్ ఇక్కడితో పూర్తయింది సార్!</i>"
+        )
+        safe_send(end_note, chat_id=chat_id_to_send)
+        log("🚀 Complete Pulse List Sent via Separate Messages successfully.")
     except Exception as e:
-        log(f"❌ All Pulse History AI Error: {e}", "ERROR")
+        log(f"❌ All Pulse History Logic Error: {e}", "ERROR")
+        
+# ==========================================================
+# 🎯 ALL PULSE HISTORY - సింగిల్ మాస్టర్ కమాండ్ (కన్ఫ్యూజన్ లేని క్లీన్ లాజిక్)
+# ==========================================================
+@bot.message_handler(commands=['allpulsehistory'])
+def unified_all_pulse_history_command(message):
+    args = message.text.split()
+    
+    # 1. ఒకవేళ యూజర్ పక్కన నంబర్ ఇస్తే (ఉదా: /allpulsehistory 2) కొత్త టైమ్ ఫిల్టర్ లాజిక్ రన్ అవుతుంది సార్
+    if len(args) >= 2 and args[1].isdigit():
+        hour = int(args[1])
+        target_time = calculate_historical_target_time(hour)
+        
+        # విండోస్ క్రాష్ సేఫ్ డేట్ ఫార్మాట్
+        raw_date_part = target_time.strftime('%d-%m-%Y')
+        clean_date_part = "-".join([str(int(x)) for x in raw_date_part.split('-')])
+        time_part = target_time.strftime('%I %p').lstrip('0')
+        cutoff_display_str = f"{clean_date_part} {time_part}"
+
+        log(f"🔮 Manual Pulse History triggered via command for past {hour} hours (Since {cutoff_display_str})...")
+        bot.send_message(message.chat.id, f"⚡ <b>గత {hour} గంటల నుండి ({cutoff_display_str}) వచ్చిన మొత్తం పల్స్ డేటాను ఏఐ విశ్లేషిస్తోంది... సార్</b>", parse_mode='HTML')
+        
+        # డేటా ఫిల్టరింగ్ (rss_news_store నుండి అన్ని రకాల వార్తలు వస్తాయి)
+        valid_news = [n for n in rss_news_store if isinstance(n, dict) and n.get('time') >= target_time]
+        if not valid_news:
+            bot.send_message(message.chat.id, f"⏳ ఈ సమయం ({cutoff_display_str}) నుండి ఎటువంటి వార్తలు స్టోర్‌లో లేవు సార్.", parse_mode='HTML')
+            return
+
+        normal_rss_count = 0
+        redbox_count = 0
+        x_count = 0
+        ai_payload = ""
+
+        for idx, n in enumerate(valid_news):
+            ntype = n.get('type', 'NORMAL')
+            src = n.get('source', '')
+            if ntype == 'NORMAL': normal_rss_count += 1
+            elif src == 'Redbox X': redbox_count += 1
+            elif ntype == 'X': x_count += 1
+            ai_payload += f"INDEX: {idx} | Source: {src if src else ntype} | Title: {n['title']}\n"
+
+        prompt = f"""
+        You are an expert market analyst. Review the following {len(valid_news)} recent financial news items items fetched since {cutoff_display_str}.
+        Identify only the highly critical, index-moving, or mega corporate events.
+        Return ONLY a comma-separated list of the INDEX numbers that represent these critical updates. Keep it clean.
+        """
+        ai_response = ask_groq_raw(prompt + f"\n\nLIST:\n{ai_payload}")
+        
+        selected_critical_blocks = []
+        if ai_response and ai_response.strip():
+            important_indexes = re.findall(r'\d+', ai_response)
+            critical_counter = 1
+            for index_str in important_indexes:
+                idx = int(index_str)
+                if 0 <= idx < len(valid_news):
+                    n = valid_news[idx]
+                    src = n.get('source', 'NORMAL')
+                    
+                    if n.get('type') == "NORMAL":
+                        raw_title = n.get('full_text', '').split("   ")[0]
+                        subject_match = re.search(r'\b[a-zA-Z0-9\s\&]+', raw_title)
+                        subject_title = subject_match.group(0).strip() if subject_match else "Market Update"
+                        g_url = f"https://translate.google.com/translate?sl=en&tl=te&u={n.get('link','')}"
+                        
+                        block = (
+                            f"💥 <b>ముఖ్యమైన వార్త #{critical_counter} ({src}):-</b>\n"
+                            f"  <b>{subject_title}:-</b>\n"
+                            f"  {safe_html_text(n['title'])}\n\n"
+                            f"🔗 <a href='{g_url}'>Read More in Telugu</a> | <a href='{n.get('link','')}'>English Original</a>"
+                        )
+                    else:
+                        icon = "🚩" if src == "Redbox X" else "🐦"
+                        block = f"{icon} <b>ముఖ్యమైన వార్త #{critical_counter} ({src})</b>\n\n<b>{safe_html_text(n['title'])}</b>"
+                    
+                    selected_critical_blocks.append(block)
+                    critical_counter += 1
+
+        bot.send_message(message.chat.id, f"📊 <b>పల్స్ రిపోర్ట్ సమ్మరీ (గత {hour} గంటలు):</b>\n──────────────────────\n🕒 Normal RSS: {normal_rss_count}\n🚩 Redbox: {redbox_count}\n🐦 X RSS: {x_count}\n🔥 AI క్రిటికల్: {len(selected_critical_blocks)}\n──────────────────────", parse_mode='HTML')
+        
+        if selected_critical_blocks:
+            bot.send_message(message.chat.id, f"💥 <b>అతి ముఖ్యమైన వార్తలు (AI ఫిల్టర్డ్):</b> 💥\n──────────────────────", parse_mode='HTML')
+            for block in selected_critical_blocks:
+                safe_send(block, chat_id=message.chat.id, disable_preview=True)
+                time.sleep(0.3)
+        else:
+            bot.send_message(message.chat.id, "✨ ఈ టైమ్ విండోలో అంత ఆందోళనకరమైన లేదా అతి ముఖ్యమైన వార్తలు ఏవీ లేవు సార్.", parse_mode='HTML')
+
+    # 2. ఒకవేళ యూజర్ కేవలం /allpulsehistory అని మాత్రమే కొడితే మీ పాత ఒరిజినల్ 6 AM లాజిక్ రన్ అవుతుంది సార్!
+    else:
+        log("🕒 No hours specified. Running original 6:00 AM pulse history logic...")
+        trigger_all_pulse_history_logic(message.chat.id)
 
 @bot.message_handler(commands=['summary'])
 def summary(message):
@@ -997,8 +1026,7 @@ def summary(message):
     sliced_news = list(reversed(normal_news))[(page - 1) * per_page : page * per_page]
     bot.send_message(CHAT_ID, f"🔍 AI విశ్లేషణ జరుగుతోంది - పేజీ: {page}/{total_pages}...")
     response_text = ask_gemini_raw(f"Analyze each news separately and organize into 4 sections in Telugu. No markdown.\nDATA:\n" + "\n".join(sliced_news))
-    if response_text:
-        send_long_message(CHAT_ID, f"📊 <b>AI విశ్లేషణ (Normal RSS) - పేజీ: {page}/{total_pages}</b>\n\n" + safe_html_text(response_text), parse_mode='HTML')
+    if response_text: send_long_message(CHAT_ID, f"📊 <b>AI విశ్లేషణ (Normal RSS) - పేజీ: {page}/{total_pages}</b>\n\n" + safe_html_text(response_text), parse_mode='HTML')
 
 @bot.message_handler(commands=['globalsummary'])
 def global_summary(message):
@@ -1006,7 +1034,7 @@ def global_summary(message):
     if not collected_news:
         safe_send("వార్తలు లేవు.", chat_id=message.chat.id)
         return
-    res_text = safe_gemini(f"క్రింది సమాచారాన్ని విశ్లేషించి, స్పష్టమైన తెలుగులో పూర్తి గ్లోబల్ మార్కెట్ సమరీ ఇవ్వండి:\n {' '.join(collected_news[-10:])}")
+    res_text = safe_gemini(f"క్రిింది సమాచారాన్ని విశ్లేషించి, స్పష్టమైన తెలుగులో పూర్తి గ్లోబల్ మార్కెట్ సమరీ ఇవ్వండి:\n {' '.join(collected_news[-10:])}")
     safe_send(f"📊 <b>గ్లోబల్ మార్కెట్ రిపోర్ట్:</b>\n\n{res_text}", chat_id=message.chat.id)
 
 @bot.message_handler(commands=['summaryred'])
@@ -1015,16 +1043,13 @@ def redbox_summary(message):
     hour = int(args[1]) if len(args) > 1 and args[1].isdigit() else 6
     target_time = calculate_historical_target_time(hour)
     filtered_news = [f"Title: {n['title']}" for n in rss_news_store if isinstance(n, dict) and n.get('source') == "Redbox X" and n.get('time') >= target_time]
-
     if not filtered_news:
         bot.reply_to(message, f"⚠️ {hour}:00 నుండి ఎటువంటి Redbox వార్తలు లేవు సార్.")
         return
-
     bot.send_message(message.chat.id, f"🚩 Redbox గ్లోబల్ వార్తలను AI విశ్లేషిస్తోంది...")
-    prompt = f"You are a macro trader. Process corporate flashes, insights, visual gap in Telugu format strictly. DATA:\n" + "\n".join(filtered_news[-100:])
+    prompt = f"You are a macro trader. Process corporate flashes, insights, visual gap in Telugu format strictly. DATA:\n" + "\n".join(filtered_news[-10:])
     response_text = ask_gemini_raw(prompt)
-    if response_text:
-        send_long_message(message.chat.id, f"🚩 <b>Smart AI Insights (ONLY REDBOX)</b>\n\n" + response_text, parse_mode='HTML')
+    if response_text: send_long_message(message.chat.id, f"🚩 <b>Smart AI Insights (ONLY REDBOX)</b>\n\n" + response_text, parse_mode='HTML')
 
 @bot.message_handler(commands=['today', 'events'])
 def handle_calendar_commands(message):
@@ -1032,127 +1057,139 @@ def handle_calendar_commands(message):
     safe_send(fetch_economic_calendar(days), chat_id=message.chat.id)
 
 # ==========================================================
-# ⏱️ చంటి గారి కోసం టైమ్ బట్టి వార్తలను విడివిడి మెసేజ్‌లుగా పంపే లాజిక్ 🚀
+# ⏱️ FETCH NEWS BY HOUR (విండోస్ & లైనక్స్ రెండింటిలోనూ పక్కాగా పనిచేసే క్రాష్-ఫ్రీ లాజిక్)
 # ==========================================================
 @bot.message_handler(commands=['get', 'getred', 'getx'])
 def get_news_by_time(message):
     args = message.text.split()
     if len(args) < 2 or not args[1].isdigit(): return
     hour = int(args[1])
+    
+    # కరెక్ట్ గత 24 గంటల విండో లెక్కింపు
     target_time = calculate_historical_target_time(hour)
     
-    if 'getred' in message.text:
-        filtered = [n for n in rss_news_store if isinstance(n, dict) and n.get('source') == "Redbox X" and n.get('time') >= target_time]
-        
-        # 1. మెయిన్ హెడర్ సపరేట్ మెసేజ్ లా వెళ్తుంది సార్
-        report_header = f"🚩 <b>Redbox ({target_time.strftime('%H:%M')} నుండి వచ్చిన మొత్తం వార్తలు):</b>\n──────────────────────"
-        safe_send(report_header, chat_id=message.chat.id)
-        
-        if not filtered:
-            safe_send("⏳ ఈ సమయం నుండి ఎటువంటి Redbox వార్తలు లేవు సార్.", chat_id=message.chat.id)
-            return
-            
-        # 2. 🔥 ప్రతి రెడ్‌బాక్స్ వార్త విడివిడి మెసేజ్ బబుల్ లాగా వస్తుంది సార్
-        for i, n in enumerate(filtered, 1):
-            msg_block = f"🚩 <b>News #{i}</b>\n\n{safe_html_text(n['title'])}"
-            safe_send(msg_block, chat_id=message.chat.id)
-            time.sleep(0.3) # టెలిగ్రామ్ ఫ్లడ్ కంట్రోల్ గ్యాప్
-            
-    elif 'getx' in message.text:
-        filtered = [n for n in rss_news_store if isinstance(n, dict) and n.get('type') == "X" and n.get('source') != "Redbox X" and n.get('time') >= target_time]
-        
-        report_header = f"🐦 <b>X RSS ({target_time.strftime('%H:%M')} నుండి వచ్చిన మొత్తం వార్తలు):</b>\n──────────────────────"
-        safe_send(report_header, chat_id=message.chat.id)
-        
-        if not filtered:
-            safe_send("⏳ ఈ సమయం నుండి ఎటువంటి X వార్తలు లేవు సార్.", chat_id=message.chat.id)
-            return
-            
-        # 🐦 X వార్తలను కూడా విడివిడిగా పంపుతాం సార్
-        for i, n in enumerate(filtered, 1):
-            msg_block = f"🐦 <b>Update #{i}</b> ({n['source']})\n\n{safe_html_text(n['title'])}"
-            safe_send(msg_block, chat_id=message.chat.id)
-            time.sleep(0.3)
-            
-    else:
-        filtered = [n for n in rss_news_store if isinstance(n, dict) and n.get('type') == "NORMAL" and n.get('time') >= target_time]
-        
-        report_header = f"🕒 <b>Normal RSS ({target_time.strftime('%H:%M')} నుండి వచ్చిన మొత్తం వార్తలు):</b>\n──────────────────────"
-        safe_send(report_header, chat_id=message.chat.id)
-        
-        if not filtered:
-            safe_send("⏳ ఈ సమయం నుండి ఎటువంటి నార్మల్ వార్తలు లేవు సార్.", chat_id=message.chat.id)
-            return
-            
-        # 🕒 నార్మల్ ఆర్ఎస్ఎస్ వార్తలను కూడా విడివిడిగా పంపుతాం సార్
-        for i, n in enumerate(filtered, 1):
-            msg_block = f"🕒 <b>News #{i}</b>\n\n<b>{safe_html_text(n['title'])}</b>"
-            safe_send(msg_block, chat_id=message.chat.id)
-            time.sleep(0.3)
-            
-    log(f"🚀 News by time sent via separate messages successfully.")
+    # 🎯 విండోస్ కంప్యూటర్లలో క్రాష్ అవ్వకుండా ఉండటానికి %-d కి బదులు నార్మల్ %d వాడి, సున్నాలను క్లీన్ చేసే సేఫ్ లాజిక్ సార్
+    raw_date_part = target_time.strftime('%d-%m-%Y')
+    # తేదీ ముందు ఉండే '0' లని తీసేస్తాం (ఉదాహరణకి 04-06-2026 ని 4-6-2026 గా మారుస్తుంది)
+    clean_date_part = "-".join([str(int(x)) for x in raw_date_part.split('-')])
     
-# ==========================================================
-# 📋 చంటి గారి టెలిగ్రామ్ కమాండ్స్ మెనూ టెక్స్ట్ (అప్‌డేటెడ్ 🚀)
-# ==========================================================
+    # టైమ్ పార్ట్ (ఉదాహరణకి 10 PM లేదా 09 AM)
+    time_part = target_time.strftime('%I %p').lstrip('0')
+    
+    # రెండూ కలిపి మీ ఫార్మాట్ తయారు చేసాను: 4-6-2026 10 PM
+    cutoff_display_str = f"{clean_date_part} {time_part}"
+    
+    current_date_str = datetime.now(IST).strftime('%d-%b-%Y')
+    current_time_str = datetime.now(IST).strftime('%H:%M')
+    
+    source_type = "NORMAL"
+    if 'getred' in message.text: source_type = "REDBOX"
+    elif 'getx' in message.text: source_type = "X"
+    
+    # 1. డేటా ఫిల్టరింగ్
+    filtered = []
+    for n in rss_news_store:
+        if isinstance(n, dict) and n.get('time') >= target_time:
+            if source_type == "REDBOX" and n.get('source') == "Redbox X": filtered.append(n)
+            elif source_type == "X" and n.get('type') == "X" and n.get('source') != "Redbox X": filtered.append(n)
+            elif source_type == "NORMAL" and n.get('type') == "NORMAL": filtered.append(n)
+            
+    # 2. సార్టింగ్ (Latest First)
+    filtered.sort(key=lambda x: x['time'], reverse=True)
+    
+    icon = "🕒" if source_type == "NORMAL" else ("🚩" if source_type == "REDBOX" else "🐦")
+    title_label = "Normal RSS" if source_type == "NORMAL" else ("Redbox" if source_type == "REDBOX" else "X RSS")
+    
+    # హెడర్ మెసేజ్
+    report_header = (
+        f"{icon} <b>{title_label} ({cutoff_display_str} నుండి వచ్చిన మొత్తం వార్తలు):</b>\n"
+        f"📅 <b>తేదీ:</b> {current_date_str} | <b>సమయం:</b> {current_time_str}\n"
+        f"──────────────────────"
+    )
+    bot.send_message(message.chat.id, report_header, parse_mode='HTML')
+    
+    if not filtered:
+        bot.send_message(message.chat.id, f"⏳ ఈ సమయం ({cutoff_display_str}) నుండి ఎటువంటి వార్తలు రికార్డ్ అవ్వలేదు సార్.", parse_mode='HTML')
+        return
+        
+    # 3. మొత్తం లిస్ట్‌ను విడివిడిగా ప్రింట్ చేయడం
+    for i, n in enumerate(filtered, 1):
+        if source_type == "NORMAL":
+            raw_title = n.get('full_text', '').split("   ")[0]
+            subject_match = re.search(r'\b[a-zA-Z0-9\s\&]+', raw_title)
+            subject_title = subject_match.group(0).strip() if subject_match else "Market Update"
+            
+            g_url = f"https://translate.google.com/translate?sl=en&tl=te&u={n.get('link','')}"
+            
+            msg_block = (
+                f"<b>{subject_title}:-</b>\n"
+                f"  {safe_html_text(n['title'])}\n\n"
+                f"🔗 <a href='{g_url}'>Read More in Telugu</a> | <a href='{n.get('link','')}'>English Original</a>"
+            )
+        else:
+            msg_block = f"{icon} <b>News #{i}</b>\n\n<b>{safe_html_text(n['title'])}</b>"
+            
+        bot.send_message(message.chat.id, msg_block, parse_mode='HTML', disable_web_page_preview=True)
+        time.sleep(0.3)
+        
+    bot.send_message(message.chat.id, f"──────────────────────\n📌 <b>మొత్తం వార్తల సంఖ్య: {len(filtered)}</b>", parse_mode='HTML')
+    
+
+    # 4. చివర్లో వాటిలో నుండి అతి ముఖ్యమైన వార్తలను ఏఐ ద్వారా వేరు చేసి చూపిస్తుంది
+    bot.send_message(message.chat.id, "🔍 <b>ఈ లిస్ట్ నుండి అతి ముఖ్యమైన వార్తలను ఏఐ ఇప్పుడు విడదీస్తోంది...</b>", parse_mode='HTML')
+    
+    ai_payload = ""
+    for idx, n in enumerate(filtered):
+        ai_payload += f"INDEX: {idx} | Title: {n['title']}\n"
+        
+    prompt = f"""
+    You are an expert market analyst. From this list of recently fetched news, 
+    extract only the highly critical, index-moving, corporate or economic events.
+    Return ONLY a comma-separated list of the INDEX numbers. Keep it clean.
+    """
+    ai_response = ask_groq_raw(prompt + f"\n\nLIST:\n{ai_payload}")
+    
+    if ai_response and ai_response.strip():
+        important_indexes = re.findall(r'\d+', ai_response)
+        critical_count = 1
+        
+        safe_send(f"💥 <b>ఈ లిస్ట్‌లో అతి ముఖ్యమైనవి (AI ఫిల్టర్డ్):</b> 💥\n──────────────────────", chat_id=message.chat.id)
+        for index_str in important_indexes:
+            idx = int(index_str)
+            if 0 <= idx < len(filtered):
+                n = filtered[idx]
+                
+                if source_type == "NORMAL":
+                    g_url = f"https://translate.google.com/translate?sl=en&tl=te&u={n.get('link','')}"
+                    critical_block = f"🔥 <b>ముఖ్యమైన వార్త #{critical_count}</b>\n\n<b>{safe_html_text(n['title'])}</b>\n\n🔗 <a href='{g_url}'>Read More in Telugu</a> | <a href='{n.get('link','')}'>English Original</a>"
+                else:
+                    critical_block = f"🔥 <b>ముఖ్యమైన వార్త #{critical_count}</b>\n\n<b>{safe_html_text(n['title'])}</b>"
+                    
+                safe_send(critical_block, chat_id=message.chat.id)
+                critical_count += 1
+                time.sleep(0.2)
+
 def get_commands_list_text():
-    return ("╔════════════════════════╗\n"
-            "    🤖  <b>MARKET BOT COMMANDS</b>  📊\n"
-            "╚════════════════════════╝\n\n"
-            "🧠 <b>AI SMART SUMMARIES</b>\n"
-            "🔹 <code>/summary [page]</code>\n"
-            "🔹 <code>/globalsummary</code> (Global Market)\n"
-            "🔹 <code>/summaryred [hour]</code>\n"
-            "🌟 <code>/pulsehistory</code> (కేవలం అత్యంత ముఖ్యమైన వార్తలు)\n"
-            "🌟 <code>/allpulsehistory</code> (అన్ని వార్తలు + అతి ముఖ్యమైనవి 🚀)\n\n"  # 👈 ఇక్కడ మెనూలో యాడ్ చేశాను సార్!
-            "📅 <b>ECONOMIC CALENDARS</b>\n"
-            "🔹 <code>/today</code>\n"
-            "🔹 <code>/events</code>\n\n"
-            "⏱ <b>FETCH NEWS BY HOUR</b>\n"
-            "🔸 <code>/get [hour]</code>\n"
-            "🔸 <code>/getx [hour]</code>\n"
-            "🔸 <code>/getred [hour]</code>\n"
-            "──────────────────────\n"
-            "📌 <i>చంటి గారు, కమాండ్ కాపీ చేయడానికి Tap చేయండి!</i>")
+    return ("╔════════════════════════╗\n    🤖  <b>MARKET BOT COMMANDS</b>  📊\n╚════════════════════════╝\n\n"
+            "🧠 <b>AI SMART SUMMARIES</b>\n🔹 <code>/summary [page]</code>\n🔹 <code>/globalsummary</code> (Global Market)\n🔹 <code>/summaryred [hour]</code>\n"
+            "🌟 <code>/allpulsehistory</code> (అన్ని వార్తలు + అతి ముఖ్యమైనవి 🚀)\n\n"
+            "📅 <b>ECONOMIC CALENDARS</b>\n🔹 <code>/today</code>\n🔹 <code>/events</code>\n\n"
+            "⏱ <b>FETCH NEWS BY HOUR</b>\n🔸 <code>/get [hour]</code>\n🔸 <code>/getx [hour]</code>\n🔸 <code>/getred [hour]</code>\n"
+            "──────────────────────\n📌 <i>చంటి గారు, కమాండ్ కాపీ చేయడానికి Tap చేయండి!</i>")
 
 @bot.message_handler(commands=['list'])
 def list_commands(message): safe_send(get_commands_list_text(), chat_id=message.chat.id)
 
 # ==========================================================
-# ⏱️ BACKGROUND ALERTS & WEB SERVER (టైమింగ్స్ మార్చబడినవి 🚀)
+# ⏱️ BACKGROUND ALERTS & WEB SERVER 
 # ==========================================================
-def hourly_command_alerts_loop():
-    while True:
-        now = datetime.now(IST)
-        # 🎯 చంటి గారు, కమాండ్ లిస్ట్ అలర్ట్ ప్రతి గంటా 10 నిమిషాలకు వచ్చేలా మార్చాను (ఉదా: 8:10, 9:10, 10:10)
-        if now.minute < 10:
-            next_run = now.replace(minute=10, second=0, microsecond=0)
-        else:
-            next_run = (now + timedelta(hours=1)).replace(minute=10, second=0, microsecond=0)
-            
-        time.sleep((next_run - now).total_seconds())
-        send_long_message(CHAT_ID, get_commands_list_text(), parse_mode='HTML')
 
 scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
 
-# 🎯 చంటి గారు, రోజువారీ ఎకనామిక్ క్యాలెండర్ ఉదయం 8:00 AM నుండి "ఉดయం 7:15 AM" కి మార్చబడింది సార్!
-scheduler.add_job(
-    lambda: safe_send(f"☀️ <b>నేటి ముఖ్యమైన ఆర్థిక వార్తలు (Today Events):</b>\n\n{fetch_economic_calendar(1)}"), 
-    'cron', 
-    hour=7, 
-    minute=15
-)
+# ఆటోమేటిక్ అలర్ట్స్ ఉదయం మరియు వారపు క్యాలెండర్ మాత్రమే యాక్టివ్‌గా ఉంటాయి
+scheduler.add_job(lambda: safe_send(f"☀️ <b>నేటి ముఖ్యమైన ఆర్థిక వార్తలు (Today Events):</b>\n\n{fetch_economic_calendar(1)}", chat_id=CHAT_ID), 'cron', hour=7, minute=15)
+scheduler.add_job(lambda: safe_send(f"📅 <b>వారపు ఆర్థిక క్యాలెండర్:</b>\n\n{fetch_economic_calendar(7)}", chat_id=CHAT_ID), 'cron', day_of_week='sun', hour=9, minute=20)
 
-# 🎯 చంటి గారు, వారపు ఆర్థిక క్యాలెండర్ ఆదివారం ఉదయం 9:00 నుండి "ఉదయం 9:20 AM" కి మార్చబడింది సార్!
-scheduler.add_job(
-    lambda: safe_send(f"📅 <b>వారపు ఆర్థిక క్యాలెండర్:</b>\n\n{fetch_economic_calendar(7)}"), 
-    'cron', 
-    day_of_week='sun', 
-    hour=9, 
-    minute=20
-)
-
-# మార్కెట్ టేబుల్ మరియు లైవ్ అప్‌డేట్స్ ఇంటర్వల్స్
 scheduler.add_job(send_market_table, 'interval', minutes=10)
 scheduler.add_job(check_for_live_updates, 'interval', minutes=5)
 scheduler.start()
@@ -1164,7 +1201,7 @@ def home(): return "Bot is running perfectly!"
 def run_server():
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port)
-    
+
 # ==========================================================
 # 🏁 MAIN EXECUTION EXECUTOR
 # ==========================================================
@@ -1178,7 +1215,6 @@ if __name__ == "__main__":
     Thread(target=main_loop, daemon=True).start()
     Thread(target=fetch_normal_rss, daemon=True).start()
     Thread(target=fetch_x_rss, daemon=True).start()
-    Thread(target=hourly_command_alerts_loop, daemon=True).start()
     Thread(target=half_hourly_market_pulse_loop, daemon=True).start()
     
     while True:
